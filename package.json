@@ -1,0 +1,21 @@
+{
+  "name": "printer-api-server",
+  "version": "1.0.0",
+  "description": "Brother ラベルプリンタ / ReceiptLine サーマルプリンタ対応の印刷 Web アプリ・Web API",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "author": "dennnougiken",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2",
+    "iconv-lite": "^0.7.3",
+    "multer": "^2.0.2",
+    "receiptline": "^4.0.4"
+  }
+}

@@ -1,0 +1,247 @@
+import { api, postJson, del, esc, showMsg, clearMsg, showResult, busy, toSafeName, uniqueName, autoInput, table, getPrinters, options } from "../common.js";
+
+// サーバーの既定値(config.js の receiptlineDefaults)。未選択のときはこの値で印刷される。
+const DEFAULTS = { cpl: 35, encoding: "shiftjis", command: "epson" };
+const CPLS = [32, 35, 42, 48, 56];
+const ENCODINGS = [
+  ["shiftjis", "日本語(Shift_JIS)"], ["cp932", "日本語(CP932)"],
+  ["multilingual", "多言語(欧文)"], ["cp437", "米国(CP437)"], ["cp1252", "西欧(CP1252)"],
+  ["cp936", "簡体字中国語(CP936)"], ["gb18030", "簡体字中国語(GB18030)"],
+  ["cp950", "繁体字中国語(CP950)"], ["big5", "繁体字中国語(Big5)"],
+  ["cp949", "韓国語(CP949)"], ["ksc5601", "韓国語(KS C 5601)"], ["tis620", "タイ語(TIS-620)"],
+];
+const COMMANDS = [
+  ["epson", "ESC/POS(EPSON)"], ["escpos", "ESC/POS(汎用)"], ["generic", "ESC/POS(Generic・試験的)"],
+  ["sii", "ESC/POS(セイコーインスツル)"], ["citizen", "ESC/POS(シチズン)"], ["fit", "ESC/POS(富士通)"],
+  ["impact", "ESC/POS(TM-U220)"], ["impactb", "ESC/POS(TM-U220 フォントB)"],
+  ["starmbcs", "StarPRNT(日本語)"], ["starsbcs", "StarPRNT(1バイト文字)"], ["starmbcs2", "StarPRNT(中国語・韓国語)"],
+  ["starlinembcs", "Star ラインモード(日本語)"], ["starlinesbcs", "Star ラインモード(1バイト文字)"],
+  ["emustarlinembcs", "Star ラインモード エミュレーション(日本語)"], ["stargraphic", "Star グラフィックモード"],
+];
+const CONN_LABEL = { lan: "LAN", usbdirect: "USB(直接)", usb: "USB(共有)" };
+
+// 登録用の一致文字列を作る。インスタンス ID は「USB\VID_xxxx&PID_yyyy\<シリアル>」の形。
+// 機種がシリアル番号を持たない場合、<シリアル> 部は Windows が接続ポートから作った値
+// (「5&228C54A3&0&8」のように & を含む)で、挿すポートを変えると変わるため使わない。
+function usbMatchKey(d) {
+  const parts = (d.instanceId || "").split("\\");
+  if (parts.length < 2) return d.devicePath || "";
+  const vidPid = parts[1];
+  const serial = parts[2] || "";
+  return serial && !serial.includes("&") ? vidPid + "\\" + serial : vidPid;
+}
+
+function usbModelName(d) {
+  const model = (d.ieee1284Id || "").match(/(?:MDL|MODEL):([^;]*)/i);
+  const mfg = (d.ieee1284Id || "").match(/(?:MFG|MANUFACTURER):([^;]*)/i);
+  return { model: model ? model[1].trim() : "", full: [mfg && mfg[1].trim(), model && model[1].trim()].filter(Boolean).join(" ") || d.description || "(名称不明)" };
+}
+
+function targetOf(p) {
+  if (p.connection === "lan") return `${p.host}:${p.port || 9100}`;
+  if (p.connection === "usbdirect") return p.usbDevice;
+  return p.shareName;
+}
+
+const selectWithDefault = (list, def, labelOf) =>
+  `<option value="">既定(${esc(labelOf(def))})</option>` + options(list, (x) => String(Array.isArray(x) ? x[0] : x), (x) => (Array.isArray(x) ? `${x[1]} — ${x[0]}` : String(x)));
+
+export default {
+  title: "プリンター登録(レシート)",
+  async render(el) {
+    const encLabel = (v) => (ENCODINGS.find((x) => x[0] === v) || [v, v])[1];
+    const cmdLabel = (v) => (COMMANDS.find((x) => x[0] === v) || [v, v])[1];
+    el.innerHTML = `
+      <h1>プリンター登録 — レシート</h1>
+      <p class="lead">ReceiptLine で印刷するサーマルプリンターを登録します。</p>
+      <div class="cols">
+        <section class="panel">
+          <h2>新しく登録</h2>
+          <label class="field">つなぎ方</label>
+          <div class="radio-row">
+            <label><input type="radio" name="conn" value="usbdirect" checked /> USB(直接・ドライバ不要)</label>
+            <label><input type="radio" name="conn" value="lan" /> LAN</label>
+            <label><input type="radio" name="conn" value="usb" /> USB(Windows の共有プリンター)</label>
+          </div>
+
+          <div data-conn="usbdirect">
+            <div class="actions"><button type="button" id="detect">接続中の USB プリンターを探す</button></div>
+            <div id="usb-list"></div>
+          </div>
+          <div data-conn="lan" hidden>
+            <label class="field" for="host">IP アドレス <span class="hint">(プリンターの設定に合わせて入力)</span></label>
+            <input type="text" id="host" placeholder="192.168.0.25" inputmode="decimal" />
+            <label class="field" for="port">ポート番号 <span class="hint">(ふつうは空欄のまま = 9100)</span></label>
+            <input type="number" id="port" placeholder="9100" min="1" max="65535" />
+          </div>
+          <div data-conn="usb" hidden>
+            <label class="field" for="share">共有プリンター <span class="hint">(サーバー PC で「共有」にしているもの)</span></label>
+            <select id="share"><option value="">読み込み中…</option></select>
+            <div class="actions" style="margin-top:.4rem"><button type="button" class="small" id="reload-share">一覧を読み直す</button></div>
+          </div>
+
+          <label class="field" for="name">論理名 <span class="hint">(API で使う名前。自動で入ります。書き換えもできます)</span></label>
+          <input type="text" id="name" />
+
+          <details style="margin-top:.9rem">
+            <summary>印字の設定(ふつうは既定のままでかまいません)</summary>
+            <div class="grid3">
+              <div><label class="field" for="cpl">1 行の文字数</label><select id="cpl">${selectWithDefault(CPLS, DEFAULTS.cpl, String)}</select></div>
+              <div><label class="field" for="enc">文字コード</label><select id="enc">${selectWithDefault(ENCODINGS, DEFAULTS.encoding, encLabel)}</select></div>
+              <div><label class="field" for="cmd">命令の種類</label><select id="cmd">${selectWithDefault(COMMANDS, DEFAULTS.command, cmdLabel)}</select></div>
+            </div>
+            <p class="muted">58mm 紙の EPSON TM-m10 は既定(35 文字・Shift_JIS・EPSON)で確認済みです。</p>
+          </details>
+
+          <label class="field" for="note">メモ <span class="hint">(省略可)</span></label>
+          <input type="text" id="note" />
+          <div class="actions"><button type="button" class="primary" id="add">登録する</button></div>
+          <div class="msg" id="msg"></div>
+        </section>
+        <section class="panel">
+          <h2>登録済み</h2>
+          <div id="list"></div>
+        </section>
+      </div>`;
+
+    const $ = (s) => el.querySelector(s);
+    const name = autoInput($("#name"));
+    let registered = [];
+    let sharesLoaded = false;
+    const conn = () => el.querySelector('input[name="conn"]:checked').value;
+    const suggest = (base) => name.set(base ? uniqueName(toSafeName(base) || "receipt", registered.map((p) => p.name)) : "");
+
+    async function loadList() {
+      registered = await getPrinters("receiptline");
+      $("#list").innerHTML = table(
+        [
+          { label: "論理名", html: (p) => esc(p.name), cls: "nowrap" },
+          { label: "つなぎ方", html: (p) => esc(CONN_LABEL[p.connection] || p.connection), cls: "nowrap" },
+          { label: "接続先", html: (p) => esc(targetOf(p)), cls: "break" },
+          { label: "設定", html: (p) => esc([p.cpl, p.encoding, p.command].filter((v) => v != null).join(" / ") || "既定"), cls: "nowrap" },
+          { label: "メモ", html: (p) => esc(p.note) },
+          { label: "", html: (p) => `<button type="button" class="small danger" data-del="${esc(p.name)}">削除</button>` },
+        ],
+        registered
+      );
+    }
+
+    async function loadShares() {
+      const sel = $("#share");
+      sel.innerHTML = '<option value="">読み込み中…</option>';
+      try {
+        const { printers } = await api("/api/windows-printers");
+        const shared = printers.filter((p) => p.shared && p.shareName);
+        sel.innerHTML = shared.length
+          ? '<option value="">選んでください</option>' + options(shared, (p) => p.shareName, (p) => `${p.shareName}(表示名: ${p.name})`)
+          : '<option value="">(共有しているプリンターがありません)</option>';
+        sharesLoaded = true;
+      } catch (e) {
+        sel.innerHTML = '<option value="">(取得できませんでした)</option>';
+        showMsg($("#msg"), "err", e.message);
+      }
+    }
+
+    function onConnChange() {
+      const c = conn();
+      el.querySelectorAll("[data-conn]").forEach((d) => (d.hidden = d.dataset.conn !== c));
+      clearMsg($("#msg"));
+      name.set("");
+      if (c === "usb") {
+        if (!sharesLoaded) loadShares();
+        suggest($("#share").value);
+      } else if (c === "lan") {
+        suggest($("#host").value.trim() && "LAN_" + $("#host").value.trim());
+      } else {
+        const picked = el.querySelector('input[name="usbdev"]:checked');
+        suggest(picked && picked.dataset.model);
+      }
+    }
+    el.querySelectorAll('input[name="conn"]').forEach((r) => r.addEventListener("change", onConnChange));
+
+    $("#detect").addEventListener("click", (e) =>
+      busy(e.target, async () => {
+        const box = $("#usb-list");
+        box.innerHTML = '<p class="muted">探しています…</p>';
+        try {
+          const { devices } = await api("/api/usb-devices");
+          if (!devices.length) {
+            box.innerHTML =
+              '<p class="msg err">USB プリンタークラスの機器が見つかりません。電源と USB ケーブルを確かめてください。' +
+              "(COM ポートや「ほかのデバイス」として見える機種は、この方式では使えません)</p>";
+            return;
+          }
+          box.innerHTML =
+            '<div class="choice-list">' +
+            devices
+              .map((d) => {
+                const n = usbModelName(d);
+                return `<label><input type="radio" name="usbdev" value="${esc(usbMatchKey(d))}" data-model="${esc(n.model || n.full)}" />
+                  <span>${esc(n.full)}<br><span class="muted">${esc(d.instanceId || d.devicePath)}</span></span></label>`;
+              })
+              .join("") +
+            "</div>";
+          box.querySelectorAll('input[name="usbdev"]').forEach((r) =>
+            r.addEventListener("change", () => suggest(r.dataset.model))
+          );
+          if (devices.length === 1) {
+            const only = box.querySelector('input[name="usbdev"]');
+            only.checked = true;
+            suggest(only.dataset.model);
+          }
+        } catch (err) {
+          box.innerHTML = `<p class="msg err">${esc(err.message)}</p>`;
+        }
+      })
+    );
+    $("#host").addEventListener("input", () => suggest($("#host").value.trim() && "LAN_" + $("#host").value.trim()));
+    $("#share").addEventListener("change", () => suggest($("#share").value));
+    $("#reload-share").addEventListener("click", (e) => busy(e.target, loadShares));
+
+    $("#add").addEventListener("click", (e) =>
+      busy(e.target, async () => {
+        const msg = $("#msg");
+        const body = { name: $("#name").value.trim(), type: "receiptline", connection: conn(), note: $("#note").value };
+        if (body.connection === "usbdirect") {
+          const picked = el.querySelector('input[name="usbdev"]:checked');
+          if (!picked) return showMsg(msg, "err", "「接続中の USB プリンターを探す」を押して、プリンターを選んでください。");
+          body.usbDevice = picked.value;
+        } else if (body.connection === "lan") {
+          body.host = $("#host").value.trim();
+          if (!body.host) return showMsg(msg, "err", "IP アドレスを入れてください。");
+          if ($("#port").value) body.port = $("#port").value;
+        } else {
+          body.shareName = $("#share").value;
+          if (!body.shareName) return showMsg(msg, "err", "共有プリンターを選んでください。");
+        }
+        if (!body.name) return showMsg(msg, "err", "論理名を入れてください。");
+        if ($("#cpl").value) body.cpl = $("#cpl").value;
+        if ($("#enc").value) body.encoding = $("#enc").value;
+        if ($("#cmd").value) body.command = $("#cmd").value;
+        try {
+          const r = await postJson("/api/printers", body);
+          showResult(msg, `「${r.printer.name}」を登録しました。`, r.warnings);
+          name.reset();
+          $("#note").value = "";
+          await loadList();
+        } catch (err) {
+          showMsg(msg, "err", err.message);
+        }
+      })
+    );
+
+    $("#list").addEventListener("click", async (e) => {
+      const target = e.target.dataset.del;
+      if (!target || !confirm(`プリンター「${target}」を削除しますか?`)) return;
+      try {
+        await del("/api/printers/" + encodeURIComponent(target));
+        showMsg($("#msg"), "ok", `「${target}」を削除しました。`);
+        await loadList();
+      } catch (err) {
+        showMsg($("#msg"), "err", err.message);
+      }
+    });
+
+    await loadList();
+  },
+};

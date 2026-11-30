@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PrinterApiServer</title>
+    <link rel="stylesheet" href="css/app.css" />
+    <script type="module" src="js/app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <button type="button" class="menu-btn" id="menu-btn" aria-label="メニューを開く" aria-expanded="false" aria-controls="sidebar">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="topbar-title" id="topbar-title">PrinterApiServer</span>
+    </header>
+
+    <nav class="sidebar" id="sidebar">
+      <a class="brand" href="#/">PrinterApiServer</a>
+      <a href="#/">ホーム</a>
+      <div class="nav-group">プリンター登録</div>
+      <a href="#/printers/brother">Brother ラベル</a>
+      <a href="#/printers/receipt">レシート</a>
+      <div class="nav-group">テンプレート登録</div>
+      <a href="#/templates/brother">Brother ラベル</a>
+      <a href="#/templates/receipt">レシート</a>
+      <div class="nav-group">印刷テスト</div>
+      <a href="#/print/brother">Brother ラベル</a>
+      <a href="#/print/receipt">レシート</a>
+    </nav>
+    <div class="backdrop" id="backdrop" hidden></div>
+
+    <main class="content" id="content"></main>
+  </body>
+</html>

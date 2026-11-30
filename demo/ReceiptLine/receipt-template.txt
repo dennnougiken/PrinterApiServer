@@ -1,0 +1,22 @@
+{width:*}
+|^^{{ shop }}|
+|{{ address }}|
+|TEL {{ tel }}|
+
+{width:*,18}
+{{ date }} | No.{{ no }}
+-
+{width:*,4,8}
+品名 | 数量 | 金額
+-
+{{ items }}
+-
+{width:*,18}
+^合計 | ^{{ total }}円
+(内消費税等 | {{ tax }}円)
+お預かり | {{ paid }}円
+お釣り | {{ change }}円
+-
+{width:*}
+|{{ message }}|
+{code:https://example.com/;option:qrcode,4,m}

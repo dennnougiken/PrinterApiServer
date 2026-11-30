@@ -1,0 +1,11 @@
+node_modules/
+data/printerapiserver.db
+data/templates/
+*.log
+
+# Office のロックファイル(ファイルを開いている間だけできる)
+~$*
+
+# 画像編集ソフトの一時ファイル
+*.bkp
+.$*
