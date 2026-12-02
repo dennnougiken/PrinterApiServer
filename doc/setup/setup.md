@@ -1,6 +1,8 @@
-# ダウンロード
-## ドライバ
-### b-PAC クライアントコンポーネント
+# PrinterApiServer　セットアップ手順書
+
+## ダウンロード
+### ドライバ
+#### b-PAC クライアントコンポーネント
 
 1. b-PAC クライアントコンポーネント のダウンロードページを表示する
 https://support.brother.co.jp/j/s/es/dev/ja/bpac/download/index.html
@@ -17,7 +19,7 @@ https://support.brother.co.jp/j/s/es/dev/ja/bpac/download/index.html
 1. ファイルがPCに保存されたことを確認する
 <img src="img/ダウンロード_b-PAC クライアントコンポーネント5.png">
 
-### プリンタドライバ_QL-800
+#### プリンタドライバ_QL-800
 例としてQL-800のドライバをダウンロードする手順を示す。他の機種を使用している場合は適宜読み替えする
 
 1. ラベルプリンタのサポートページを表示する
@@ -47,8 +49,8 @@ https://www.brother.co.jp/support/index.aspx
 1. ファイルがPCに保存されたことを確認する
 <img src="img/ダウンロード_プリンタドライバ_QL-8009.png">
 
-## サーバプログラム
-### Node.js
+### サーバプログラム
+#### Node.js
 1. Node.jsのダウンロードページを表示し、「Windowsインストーラ(.msi)」ボタンを押す
 https://nodejs.org/ja/download
 <img src="img/ダウンロード_Node.js1.png">
@@ -56,7 +58,7 @@ https://nodejs.org/ja/download
 1. ファイルがPCに保存されたことを確認する
 <img src="img/ダウンロード_Node.js2.png">
 
-## 一覧
+### 一覧
 1. 以下のファイルがダウンロードされていることを確認する	(各ファイル名は2026/11/30現在の最新版。末尾のバージョン番号は適宜読み替え)	
 * b-PAC クライアントコンポーネント	
   *  bcciw34017_64.msi
@@ -71,15 +73,15 @@ https://nodejs.org/ja/download
 <img src="img/ダウンロード一覧2.png">
 <img src="img/ダウンロード一覧1.png">
 
-## アプリケーション本体
-### フォルダ作成
-### ダウンロード
+### アプリケーション本体
+#### フォルダ作成
+#### ダウンロード
 
 
 
-# インストール
+## インストール
 
-## Node.js
+### Node.js
 1. ダウンロードしたNode.jsインストーラをダブルクリックして実行する
 <img src="img/インストール_Node.js1.png">
 
@@ -116,14 +118,14 @@ https://nodejs.org/ja/download
 1. ターミナルが表示されるので「node -v」と入力してEnterを押す。バージョン番号が表示されたら正しくインストールされている
 <img src="img/インストール_Node.js12.png">
 
-## b-PAC クライアントコンポーネント
+### b-PAC クライアントコンポーネント
 1. b-PAC クライアントコンポーネントのインストーラをダブルクリックして起動する
 <img src="img/インストール_b-PAC クライアントコンポーネント1.png">
 
 1. ユーザーアカウント制御画面が表示されるので「はい」ボタンを押す。この後は特に画面は表示されずインストールは自動で終了する
 <img src="img/インストール_b-PAC クライアントコンポーネント2.png">
 
-## プリンタドライバ_QL-800
+### プリンタドライバ_QL-800
 1. QL-800のインストーラをダブルクリックして起動する
 <img src="img/インストール_プリンタドライバ_QL-8001.png">
 
@@ -146,7 +148,7 @@ https://nodejs.org/ja/download
 <img src="img/インストール_プリンタドライバ_QL-8007.png">
 
 1. スタートメニューから「設定」を選択する。
-<img src="img/インストール_プリンタドライバ_QL-8008.png">
+<img src="img/インストール_プリンタドライバ_QL-8008-1.png">
 
 1. 「Bluetoothとデバイス」を選択する。
 <img src="img/インストール_プリンタドライバ_QL-8009.png">
@@ -157,8 +159,8 @@ https://nodejs.org/ja/download
 1. QL-800が一覧に存在することを確認する。
 <img src="img/インストール_プリンタドライバ_QL-80011.png">
 
-# 初期セットアップ
+## 初期セットアップ
 
 
 
-# 起動
+## 起動
