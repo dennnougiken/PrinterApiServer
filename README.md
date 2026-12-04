@@ -32,7 +32,7 @@ Windows 用の Web アプリ / Web API です。
 
 ## インストール
 
-詳しい手順(画面写真つき)は [doc/install/install.md](doc/install/install.md) を見てください。
+詳しい手順(画面写真つき)は [セットアップ手順書](doc/setup/セットアップ手順書.md) を見てください。
 
 ```
 git clone https://github.com/dennnougiken/PrinterApiServer.git
@@ -65,6 +65,8 @@ node server.js
 1. **プリンター登録**:Brother は Windows のプリンタ名を、レシートは接続方法(LAN の IP / USB 共有名 / USB 直接)を選んで登録します
 2. **テンプレート登録**:`.lbx` または `.txt` をドラッグ&ドロップして、エイリアス(呼び出し名)を付けます
 3. **印刷テスト**:差し込む値を入れて印刷します
+
+詳しい手順(画面写真つき)は [サーバ設定手順書](doc/config/サーバ設定手順書.md) を見てください。
 
 ## API
 
