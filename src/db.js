@@ -13,16 +13,21 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
-const { dbPath } = require("../config");
+const config = require("../config");
 
 let db = null;
+
+function resolveDbPath() {
+  return process.env.DB_PATH || config.dbPath;
+}
 
 function getDb() {
   if (db) {
     return db;
   }
-  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-  db = new DatabaseSync(dbPath);
+  const targetPath = resolveDbPath();
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  db = new DatabaseSync(targetPath);
   db.exec(`
     CREATE TABLE IF NOT EXISTS printers (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -37,6 +42,7 @@ function getDb() {
       cpl INTEGER,
       encoding TEXT,
       command TEXT,
+      as_image INTEGER NOT NULL DEFAULT 0,
       note TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -55,12 +61,24 @@ function getDb() {
   return db;
 }
 
+/** テスト等で DB 接続を閉じて再初期化するためのヘルパー。 */
+function closeDb() {
+  if (db) {
+    db.close();
+    db = null;
+  }
+}
+
 /** 既存 DB に後から追加した列を足す(CREATE TABLE IF NOT EXISTS では既存テーブルに列が増えないため)。 */
 function migrate(database) {
   const columns = database.prepare("PRAGMA table_info(printers)").all().map((c) => c.name);
   if (!columns.includes("usb_device")) {
     // connection = "usbdirect"(ドライバ不要の USB 直接印刷)でデバイスを特定する文字列
     database.exec("ALTER TABLE printers ADD COLUMN usb_device TEXT");
+  }
+  if (!columns.includes("as_image")) {
+    // 画像／ラスター出力モード(日本語内蔵フォント非対応機向け)
+    database.exec("ALTER TABLE printers ADD COLUMN as_image INTEGER NOT NULL DEFAULT 0");
   }
 }
 
@@ -74,9 +92,16 @@ const PRINTER_COLUMNS = `
   connection, host, port,
   share_name AS shareName,
   usb_device AS usbDevice,
-  cpl, encoding, command, note,
+  cpl, encoding, command,
+  as_image AS asImage,
+  note,
   created_at AS createdAt
 `;
+
+function normalizePrinterRow(row) {
+  if (!row) return row;
+  return { ...row, asImage: Boolean(row.asImage) };
+}
 
 /* ----------------------------- printers ----------------------------- */
 
@@ -93,6 +118,7 @@ const PRINTER_COLUMNS = `
  * @param {number} [p.cpl] receiptline レンダリング上書き
  * @param {string} [p.encoding] receiptline レンダリング上書き
  * @param {string} [p.command] receiptline レンダリング上書き
+ * @param {boolean} [p.asImage] receiptline 画像／ラスター出力モード
  * @param {string} [p.note]
  */
 function addPrinter(p) {
@@ -101,8 +127,8 @@ function addPrinter(p) {
     database
       .prepare(
         `INSERT INTO printers
-           (name, type, windows_printer_name, connection, host, port, share_name, usb_device, cpl, encoding, command, note)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           (name, type, windows_printer_name, connection, host, port, share_name, usb_device, cpl, encoding, command, as_image, note)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         p.name,
@@ -116,6 +142,7 @@ function addPrinter(p) {
         p.cpl ?? null,
         p.encoding ?? null,
         p.command ?? null,
+        p.asImage ? 1 : 0,
         p.note ?? ""
       );
   } catch (err) {
@@ -128,11 +155,14 @@ function addPrinter(p) {
 }
 
 function listPrinters() {
-  return getDb().prepare(`SELECT ${PRINTER_COLUMNS} FROM printers ORDER BY name`).all();
+  return getDb()
+    .prepare(`SELECT ${PRINTER_COLUMNS} FROM printers ORDER BY name`)
+    .all()
+    .map(normalizePrinterRow);
 }
 
 function getPrinterByName(name) {
-  return getDb().prepare(`SELECT ${PRINTER_COLUMNS} FROM printers WHERE name = ?`).get(name);
+  return normalizePrinterRow(getDb().prepare(`SELECT ${PRINTER_COLUMNS} FROM printers WHERE name = ?`).get(name));
 }
 
 function removePrinter(name) {
@@ -231,6 +261,8 @@ function removeTemplate(alias) {
 
 module.exports = {
   getDb,
+  closeDb,
+  migrate,
   addPrinter,
   listPrinters,
   getPrinterByName,

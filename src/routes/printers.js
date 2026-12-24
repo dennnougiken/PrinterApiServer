@@ -1,6 +1,7 @@
 "use strict";
 
 const express = require("express");
+const receiptline = require("receiptline");
 const db = require("../db");
 const { checkPrinterExistsOnWindows } = require("../brother/printerCheck");
 const { listUsbPrinters } = require("../receiptline/usbDirect");
@@ -11,6 +12,8 @@ const router = express.Router();
 
 const VALID_TYPES = ["brother", "receiptline"];
 const VALID_CONNECTIONS = ["lan", "usb", "usbdirect"];
+const VALID_COMMANDS = Object.keys(receiptline.commands).filter((c) => !["base", "svg", "text"].includes(c));
+const VALID_ENCODING_RE = /^(cp(437|85[28]|86[0356]|1252|93[26]|949|950)|multilingual|shiftjis|gb18030|ksc5601|big5|tis620)$/;
 
 router.get(
   "/",
@@ -102,9 +105,40 @@ router.post(
         }
         record.shareName = body.shareName;
       }
-      if (body.cpl !== undefined) record.cpl = Number(body.cpl);
-      if (body.encoding !== undefined) record.encoding = String(body.encoding);
-      if (body.command !== undefined) record.command = String(body.command);
+      if (body.cpl !== undefined && body.cpl !== null && body.cpl !== "") {
+        const raw = body.cpl;
+        const parsed =
+          typeof raw === "number"
+            ? raw
+            : typeof raw === "string" && /^\d+$/.test(raw.trim())
+              ? Number(raw.trim())
+              : NaN;
+        if (!Number.isInteger(parsed) || parsed < 1) {
+          throw new HttpError(400, "cpl(1 行の文字数)は 1 以上の整数を指定してください。");
+        }
+        record.cpl = parsed;
+      }
+      if (body.encoding !== undefined && body.encoding !== null && body.encoding !== "") {
+        if (typeof body.encoding !== "string" || !VALID_ENCODING_RE.test(body.encoding)) {
+          throw new HttpError(400, `encoding "${body.encoding}" は未対応の文字コードです。`);
+        }
+        record.encoding = body.encoding;
+      }
+      if (body.command !== undefined && body.command !== null && body.command !== "") {
+        if (typeof body.command !== "string" || !VALID_COMMANDS.includes(body.command)) {
+          throw new HttpError(
+            400,
+            `command "${body.command}" は未対応です。epson / escpos / generic などの対応コマンドを指定してください。`
+          );
+        }
+        record.command = body.command;
+      }
+      if (body.asImage !== undefined && body.asImage !== null) {
+        if (typeof body.asImage !== "boolean") {
+          throw new HttpError(400, "asImage は true または false(boolean)で指定してください。");
+        }
+        record.asImage = body.asImage;
+      }
     }
 
     let created;

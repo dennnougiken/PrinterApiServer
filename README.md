@@ -16,6 +16,8 @@ Windows 用の Web アプリ / Web API です。
 
 - 印刷は 1 件ずつ順番に処理します(同時に届いた依頼も順に印刷します)
 - レシートは、紙を使わずに画面でプレビューできます
+- レシートプリンタは 58mm(既定: 35 文字)に加え、**80mm(48 文字 / 576 dots)** やカスタム文字数(`cpl`)を指定できます
+- 日本語(Shift_JIS)内蔵フォント非対応の ESC/POS 機向けに、**画像モード(`asImage: true`)** で SVG をラスター画像化して印刷できます(コマンド種別 `epson` / `escpos` / `generic` の切替に対応)
 - 「USB 直接」は Windows 標準の USB プリンタクラスドライバ(`usbprint.sys`)に直接書き込むため、
   メーカーのドライバを入れずに印刷できます(USB シリアル(COM ポート)の機種は対象外)
 
@@ -172,7 +174,7 @@ Content-Type: application/json
 
 [MIT License](LICENSE)
 
-使っているパッケージ(express、multer、iconv-lite、receiptline など)は、それぞれのライセンスに従います。
+使っているパッケージ(express、multer、iconv-lite、receiptline、@resvg/resvg-js など)は、それぞれのライセンスに従います。
 
 ## 商標について
 
