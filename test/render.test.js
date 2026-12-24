@@ -3,7 +3,7 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 
-const { renderReceiptCommand } = require("../src/receiptline/render");
+const { renderReceiptCommand, addSvgTopPadding } = require("../src/receiptline/render");
 
 const SAMPLE_MARKUP = [
   "^^テスト商店 80mm レシート",
@@ -71,6 +71,28 @@ describe("renderReceiptCommand", () => {
     // GS v 0 m xL xH yL yH → xBytes = 576 / 8 = 72 (0x48, 0x00)
     const xBytes = buf[idx + 4] | (buf[idx + 5] << 8);
     assert.strictEqual(xBytes, (48 * 12) / 8, "cpl=48 の横幅が 576 dots (72 bytes) であること");
+  });
+
+  it("renders 80mm standard (cpl=42 -> 504 dots) raster image with GS v 0 for generic command", () => {
+    const out = renderReceiptCommand(SAMPLE_MARKUP, {
+      cpl: 42,
+      encoding: "shiftjis",
+      command: "generic",
+      asImage: true,
+    });
+    const buf = Buffer.from(out, "binary");
+    const idx = buf.indexOf(Buffer.from([0x1d, 0x76, 0x30]));
+    assert.ok(idx >= 0, "generic は GS v 0 を含むこと");
+    const xBytes = buf[idx + 4] | (buf[idx + 5] << 8);
+    assert.strictEqual(xBytes, (42 * 12) / 8, "cpl=42 の横幅が 504 dots (63 bytes) であること");
+  });
+
+  it("adds top padding to SVG viewBox and height without altering width", () => {
+    const svg = '<svg width="576px" height="100px" viewBox="0 0 576 100" xmlns="http://www.w3.org/2000/svg"></svg>';
+    const padded = addSvgTopPadding(svg, 24);
+    assert.ok(padded.includes('width="576px"'));
+    assert.ok(padded.includes('height="124px"'));
+    assert.ok(padded.includes('viewBox="0 -24 576 124"'));
   });
 
   it("falls back cleanly even when configured fontFamily is not installed", () => {

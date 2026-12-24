@@ -10,9 +10,9 @@ const ENCODINGS = [
   ["cp949", "韓国語(CP949)"], ["ksc5601", "韓国語(KS C 5601)"], ["tis620", "タイ語(TIS-620)"],
 ];
 const COMMANDS = [
-  ["epson", "ESC/POS (EPSON / GS ( L)"], ["escpos", "ESC/POS (汎用 / GS ( L)"], ["generic", "ESC/POS (Generic / GS v 0)"],
-  ["sii", "ESC/POS(セイコーインスツル)"], ["citizen", "ESC/POS(シチズン)"], ["fit", "ESC/POS(富士通)"],
-  ["impact", "ESC/POS(TM-U220)"], ["impactb", "ESC/POS(TM-U220 フォントB)"],
+  ["epson", "EPSON (GS ( L)"], ["escpos", "ESC/POS 汎用 (GS ( L)"], ["generic", "Generic (GS v 0・互換機向け)"],
+  ["sii", "セイコーインスツル"], ["citizen", "シチズン"], ["fit", "富士通"],
+  ["impact", "TM-U220"], ["impactb", "TM-U220 フォントB"],
   ["starmbcs", "StarPRNT(日本語)"], ["starsbcs", "StarPRNT(1バイト文字)"], ["starmbcs2", "StarPRNT(中国語・韓国語)"],
   ["starlinembcs", "Star ラインモード(日本語)"], ["starlinesbcs", "Star ラインモード(1バイト文字)"],
   ["emustarlinembcs", "Star ラインモード エミュレーション(日本語)"], ["stargraphic", "Star グラフィックモード"],
@@ -42,35 +42,36 @@ function targetOf(p) {
   return p.shareName;
 }
 
-function formatCpl(cpl) {
-  if (cpl == null) return `58mm (既定: ${DEFAULTS.cpl}文字)`;
-  if (cpl === 35) return "58mm (35文字)";
-  if (cpl === 48) return "80mm (48文字)";
-  return `${cpl}文字`;
+function formatPaperWidth(cpl) {
+  const effective = cpl == null ? DEFAULTS.cpl : cpl;
+  if (effective === 35) return "58mm (35文字)";
+  if (effective === 32) return "58mm (32文字)";
+  if (effective === 42) return "80mm (42文字)";
+  if (effective === 48) return "80mm (48文字)";
+  return `${effective}文字`;
 }
 
-function formatSettingsHtml(p) {
-  const parts = [esc(formatCpl(p.cpl))];
-  parts.push(p.asImage ? '<span class="badge">画像モード</span>' : "テキスト");
-  parts.push(esc(p.command ? p.command : `${DEFAULTS.command}(既定)`));
-  if (p.encoding) parts.push(esc(p.encoding));
-  return parts.join(" / ");
+function formatCommand(command) {
+  return command || DEFAULTS.command;
 }
 
-const selectWithDefault = (list, def, labelOf) =>
-  `<option value="">既定(${esc(labelOf(def))})</option>` + options(list, (x) => String(Array.isArray(x) ? x[0] : x), (x) => (Array.isArray(x) ? `${x[1]} — ${x[0]}` : String(x)));
+const selectEncodingWithDefault = (list, def, labelOf) =>
+  `<option value="">既定(${esc(labelOf(def))})</option>` + options(list, (x) => x[0], (x) => `${x[1]} — ${x[0]}`);
+
+const selectCommandWithDefault = (list, def) =>
+  `<option value="">${esc(def)} (既定)</option>` + options(list, (x) => x[0], (x) => `${x[0]} — ${x[1]}`);
 
 export default {
   title: "プリンター登録(レシート)",
   async render(el) {
     const encLabel = (v) => (ENCODINGS.find((x) => x[0] === v) || [v, v])[1];
-    const cmdLabel = (v) => (COMMANDS.find((x) => x[0] === v) || [v, v])[1];
     el.innerHTML = `
       <h1>プリンター登録 — レシート</h1>
       <p class="lead">ReceiptLine で印刷するサーマルプリンターを登録します。</p>
-      <div class="cols">
-        <section class="panel">
-          <h2>新しく登録</h2>
+
+      <section class="panel">
+        <h2>新しく登録</h2>
+        <div class="form-narrow">
           <label class="field">つなぎ方</label>
           <div class="radio-row">
             <label><input type="radio" name="conn" value="usbdirect" checked /> USB(直接・ドライバ不要)</label>
@@ -97,48 +98,46 @@ export default {
           <label class="field" for="name">論理名 <span class="hint">(API で使う名前。自動で入ります。書き換えもできます)</span></label>
           <input type="text" id="name" />
 
-          <div class="grid2">
-            <div>
-              <label class="field" for="paper-width">用紙幅（1 行の文字数）</label>
-              <select id="paper-width">
-                <option value="">58mm（既定: 35 文字）</option>
-                <option value="48">80mm（48 文字 / 576 dots）</option>
-                <option value="custom">カスタム（文字数を指定）</option>
-              </select>
-            </div>
-            <div>
-              <label class="field" for="cmd">コマンド種別</label>
-              <select id="cmd">${selectWithDefault(COMMANDS, DEFAULTS.command, cmdLabel)}</select>
-            </div>
-          </div>
+          <label class="field" for="paper-width">用紙幅（1 行の文字数）</label>
+          <select id="paper-width">
+            <option value="">58mm（35 文字 / 既定・TM-m10 確認済み）</option>
+            <option value="32">58mm 狭幅（32 文字 / 384 dots）</option>
+            <option value="42">80mm 標準（42 文字 / 504 dots・512 dots 機向け）</option>
+            <option value="48">80mm 広幅（48 文字 / 576 dots・72mm フル幅機向け）</option>
+            <option value="custom">カスタム（文字数を直接入力）</option>
+          </select>
 
           <div id="cpl-custom-wrap" hidden>
-            <label class="field" for="cpl-custom">カスタム文字数（cpl） <span class="hint">(1 以上の整数。例: 32, 42, 56)</span></label>
-            <input type="number" id="cpl-custom" min="1" step="1" placeholder="48" />
+            <label class="field" for="cpl-custom">カスタム文字数（cpl） <span class="hint">(1 以上の整数。1 文字 = 12 dots)</span></label>
+            <input type="number" id="cpl-custom" min="1" step="1" placeholder="42" />
           </div>
+
+          <label class="field" for="cmd">コマンド種別</label>
+          <select id="cmd">${selectCommandWithDefault(COMMANDS, DEFAULTS.command)}</select>
+          <p class="muted" style="margin:.25rem 0 0">80mm 互換機で画像が欠ける・ずれる場合は、用紙幅を「80mm 標準 (42 文字)」にするか、コマンド種別を「generic」へ切り替えてお試しください。</p>
 
           <label class="check-row">
             <input type="checkbox" id="as-image" />
-            <span>画像モードで印刷（日本語内蔵フォント非対応機向け）<br><span class="hint">SVG を画像化して印刷します。画像印刷で文字化け・未印字になる場合はコマンド種別（epson / escpos / generic）を切り替えてお試しください。</span></span>
+            <span>画像モードで印刷（日本語内蔵フォント非対応機向け）<br><span class="hint">SVG を画像化して印刷します。TM-m10 など日本語内蔵フォント対応機ではオフのままで構いません。</span></span>
           </label>
 
-          <details style="margin-top:.75rem">
+          <details style="margin-top:.85rem">
             <summary>詳細設定（文字コード — ふつうは既定のままでかまいません）</summary>
             <label class="field" for="enc">文字コード</label>
-            <select id="enc">${selectWithDefault(ENCODINGS, DEFAULTS.encoding, encLabel)}</select>
-            <p class="muted">58mm 紙の EPSON TM-m10 は既定（58mm・35 文字・テキストモード・Shift_JIS・epson）で確認済みです。</p>
+            <select id="enc">${selectEncodingWithDefault(ENCODINGS, DEFAULTS.encoding, encLabel)}</select>
           </details>
 
           <label class="field" for="note">メモ <span class="hint">(省略可)</span></label>
           <input type="text" id="note" />
           <div class="actions"><button type="button" class="primary" id="add">登録する</button></div>
           <div class="msg" id="msg"></div>
-        </section>
-        <section class="panel">
-          <h2>登録済み</h2>
-          <div id="list"></div>
-        </section>
-      </div>`;
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>登録済み</h2>
+        <div id="list"></div>
+      </section>`;
 
     const $ = (s) => el.querySelector(s);
     const name = autoInput($("#name"));
@@ -154,9 +153,15 @@ export default {
           { label: "論理名", html: (p) => esc(p.name), cls: "nowrap" },
           { label: "つなぎ方", html: (p) => esc(CONN_LABEL[p.connection] || p.connection), cls: "nowrap" },
           { label: "接続先", html: (p) => esc(targetOf(p)), cls: "break" },
-          { label: "印字設定", html: (p) => formatSettingsHtml(p) },
+          { label: "用紙幅", html: (p) => esc(formatPaperWidth(p.cpl)), cls: "nowrap" },
+          { label: "コマンド種別", html: (p) => esc(formatCommand(p.command)), cls: "nowrap" },
+          {
+            label: "画像モード",
+            html: (p) => (p.asImage ? '<span class="badge">ON</span>' : '<span class="badge muted-badge">OFF</span>'),
+            cls: "nowrap",
+          },
           { label: "メモ", html: (p) => esc(p.note) },
-          { label: "", html: (p) => `<button type="button" class="small danger" data-del="${esc(p.name)}">削除</button>` },
+          { label: "", html: (p) => `<button type="button" class="small danger" data-del="${esc(p.name)}">削除</button>`, cls: "nowrap" },
         ],
         registered
       );
