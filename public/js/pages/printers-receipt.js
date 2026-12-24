@@ -1,8 +1,7 @@
 import { api, postJson, del, esc, showMsg, clearMsg, showResult, busy, toSafeName, uniqueName, autoInput, table, getPrinters, options } from "../common.js";
 
 // サーバーの既定値(config.js の receiptlineDefaults)。未選択のときはこの値で印刷される。
-const DEFAULTS = { cpl: 35, encoding: "shiftjis", command: "epson" };
-const CPLS = [32, 35, 42, 48, 56];
+const DEFAULTS = { cpl: 35, encoding: "shiftjis", command: "epson", asImage: false };
 const ENCODINGS = [
   ["shiftjis", "日本語(Shift_JIS)"], ["cp932", "日本語(CP932)"],
   ["multilingual", "多言語(欧文)"], ["cp437", "米国(CP437)"], ["cp1252", "西欧(CP1252)"],
@@ -11,7 +10,7 @@ const ENCODINGS = [
   ["cp949", "韓国語(CP949)"], ["ksc5601", "韓国語(KS C 5601)"], ["tis620", "タイ語(TIS-620)"],
 ];
 const COMMANDS = [
-  ["epson", "ESC/POS(EPSON)"], ["escpos", "ESC/POS(汎用)"], ["generic", "ESC/POS(Generic・試験的)"],
+  ["epson", "ESC/POS (EPSON / GS ( L)"], ["escpos", "ESC/POS (汎用 / GS ( L)"], ["generic", "ESC/POS (Generic / GS v 0)"],
   ["sii", "ESC/POS(セイコーインスツル)"], ["citizen", "ESC/POS(シチズン)"], ["fit", "ESC/POS(富士通)"],
   ["impact", "ESC/POS(TM-U220)"], ["impactb", "ESC/POS(TM-U220 フォントB)"],
   ["starmbcs", "StarPRNT(日本語)"], ["starsbcs", "StarPRNT(1バイト文字)"], ["starmbcs2", "StarPRNT(中国語・韓国語)"],
@@ -41,6 +40,21 @@ function targetOf(p) {
   if (p.connection === "lan") return `${p.host}:${p.port || 9100}`;
   if (p.connection === "usbdirect") return p.usbDevice;
   return p.shareName;
+}
+
+function formatCpl(cpl) {
+  if (cpl == null) return `58mm (既定: ${DEFAULTS.cpl}文字)`;
+  if (cpl === 35) return "58mm (35文字)";
+  if (cpl === 48) return "80mm (48文字)";
+  return `${cpl}文字`;
+}
+
+function formatSettingsHtml(p) {
+  const parts = [esc(formatCpl(p.cpl))];
+  parts.push(p.asImage ? '<span class="badge">画像モード</span>' : "テキスト");
+  parts.push(esc(p.command ? p.command : `${DEFAULTS.command}(既定)`));
+  if (p.encoding) parts.push(esc(p.encoding));
+  return parts.join(" / ");
 }
 
 const selectWithDefault = (list, def, labelOf) =>
@@ -83,14 +97,36 @@ export default {
           <label class="field" for="name">論理名 <span class="hint">(API で使う名前。自動で入ります。書き換えもできます)</span></label>
           <input type="text" id="name" />
 
-          <details style="margin-top:.9rem">
-            <summary>印字の設定(ふつうは既定のままでかまいません)</summary>
-            <div class="grid3">
-              <div><label class="field" for="cpl">1 行の文字数</label><select id="cpl">${selectWithDefault(CPLS, DEFAULTS.cpl, String)}</select></div>
-              <div><label class="field" for="enc">文字コード</label><select id="enc">${selectWithDefault(ENCODINGS, DEFAULTS.encoding, encLabel)}</select></div>
-              <div><label class="field" for="cmd">命令の種類</label><select id="cmd">${selectWithDefault(COMMANDS, DEFAULTS.command, cmdLabel)}</select></div>
+          <div class="grid2">
+            <div>
+              <label class="field" for="paper-width">用紙幅（1 行の文字数）</label>
+              <select id="paper-width">
+                <option value="">58mm（既定: 35 文字）</option>
+                <option value="48">80mm（48 文字 / 576 dots）</option>
+                <option value="custom">カスタム（文字数を指定）</option>
+              </select>
             </div>
-            <p class="muted">58mm 紙の EPSON TM-m10 は既定(35 文字・Shift_JIS・EPSON)で確認済みです。</p>
+            <div>
+              <label class="field" for="cmd">コマンド種別</label>
+              <select id="cmd">${selectWithDefault(COMMANDS, DEFAULTS.command, cmdLabel)}</select>
+            </div>
+          </div>
+
+          <div id="cpl-custom-wrap" hidden>
+            <label class="field" for="cpl-custom">カスタム文字数（cpl） <span class="hint">(1 以上の整数。例: 32, 42, 56)</span></label>
+            <input type="number" id="cpl-custom" min="1" step="1" placeholder="48" />
+          </div>
+
+          <label class="check-row">
+            <input type="checkbox" id="as-image" />
+            <span>画像モードで印刷（日本語内蔵フォント非対応機向け）<br><span class="hint">SVG を画像化して印刷します。画像印刷で文字化け・未印字になる場合はコマンド種別（epson / escpos / generic）を切り替えてお試しください。</span></span>
+          </label>
+
+          <details style="margin-top:.75rem">
+            <summary>詳細設定（文字コード — ふつうは既定のままでかまいません）</summary>
+            <label class="field" for="enc">文字コード</label>
+            <select id="enc">${selectWithDefault(ENCODINGS, DEFAULTS.encoding, encLabel)}</select>
+            <p class="muted">58mm 紙の EPSON TM-m10 は既定（58mm・35 文字・テキストモード・Shift_JIS・epson）で確認済みです。</p>
           </details>
 
           <label class="field" for="note">メモ <span class="hint">(省略可)</span></label>
@@ -118,7 +154,7 @@ export default {
           { label: "論理名", html: (p) => esc(p.name), cls: "nowrap" },
           { label: "つなぎ方", html: (p) => esc(CONN_LABEL[p.connection] || p.connection), cls: "nowrap" },
           { label: "接続先", html: (p) => esc(targetOf(p)), cls: "break" },
-          { label: "設定", html: (p) => esc([p.cpl, p.encoding, p.command].filter((v) => v != null).join(" / ") || "既定"), cls: "nowrap" },
+          { label: "印字設定", html: (p) => formatSettingsHtml(p) },
           { label: "メモ", html: (p) => esc(p.note) },
           { label: "", html: (p) => `<button type="button" class="small danger" data-del="${esc(p.name)}">削除</button>` },
         ],
@@ -158,6 +194,10 @@ export default {
       }
     }
     el.querySelectorAll('input[name="conn"]').forEach((r) => r.addEventListener("change", onConnChange));
+
+    $("#paper-width").addEventListener("change", () => {
+      $("#cpl-custom-wrap").hidden = $("#paper-width").value !== "custom";
+    });
 
     $("#detect").addEventListener("click", (e) =>
       busy(e.target, async () => {
@@ -215,9 +255,23 @@ export default {
           if (!body.shareName) return showMsg(msg, "err", "共有プリンターを選んでください。");
         }
         if (!body.name) return showMsg(msg, "err", "論理名を入れてください。");
-        if ($("#cpl").value) body.cpl = $("#cpl").value;
+
+        const widthPreset = $("#paper-width").value;
+        if (widthPreset === "custom") {
+          const rawCpl = $("#cpl-custom").value.trim();
+          const parsedCpl = /^\d+$/.test(rawCpl) ? Number(rawCpl) : NaN;
+          if (!Number.isInteger(parsedCpl) || parsedCpl < 1) {
+            return showMsg(msg, "err", "カスタム文字数(cpl)は 1 以上の整数を入力してください。");
+          }
+          body.cpl = parsedCpl;
+        } else if (widthPreset) {
+          body.cpl = Number(widthPreset);
+        }
+
         if ($("#enc").value) body.encoding = $("#enc").value;
         if ($("#cmd").value) body.command = $("#cmd").value;
+        body.asImage = $("#as-image").checked;
+
         try {
           const r = await postJson("/api/printers", body);
           showResult(msg, `「${r.printer.name}」を登録しました。`, r.warnings);

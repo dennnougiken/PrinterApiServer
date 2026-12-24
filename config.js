@@ -14,11 +14,11 @@ module.exports = {
 
   // データ格納先
   dataDir: DATA_DIR,
-  dbPath: path.join(DATA_DIR, "printerapiserver.db"),
+  dbPath: process.env.DB_PATH || path.join(DATA_DIR, "printerapiserver.db"),
   templateDir: path.join(DATA_DIR, "templates"),
 
   // ReceiptLine のレンダリング既定プロファイル。
-  // プリンタごとに DB の cpl / encoding / command 列で個別に上書きできる。
+  // プリンタごとに DB の cpl / encoding / command / as_image 列で個別に上書きできる。
   // 既定値は EPSON TM-m10(58mm 紙)の実機で確認した値。
   receiptlineDefaults: {
     cpl: 35,
@@ -26,6 +26,12 @@ module.exports = {
     command: "epson",
     spacing: true,
     cutting: true,
+    // 画像／ラスター出力モード(true で SVG → PNG 化して ESC/POS 画像として出力。日本語内蔵フォント非対応機向け)
+    asImage: false,
+    // 画像モード用の既定設定(Windows 既定の等幅日本語フォント。未インストール環境ではシステムフォントにフォールバック)
+    fontFamily: "MS Gothic",
+    gamma: 1.0,
+    threshold: 128,
   },
 
   // ReceiptLine LAN 接続の既定ポート(EPSON 標準の RAW ポート)

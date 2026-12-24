@@ -128,8 +128,12 @@ button:disabled { opacity: .55; cursor: default; }
 .choice-list label { padding: .4rem .6rem; border: 1px solid var(--border); border-radius: 5px; }
 .choice-list label:has(input:checked) { border-color: var(--accent); background: var(--drop-bg); }
 
+.grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
-@media (max-width: 560px) { .grid3 { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.check-row { display: flex; align-items: flex-start; gap: .5rem; margin-top: .8rem; cursor: pointer; font-size: .92rem; }
+.check-row input[type=checkbox] { margin-top: .25rem; flex: 0 0 auto; }
+.badge { display: inline-block; padding: .05rem .4rem; border-radius: 4px; font-size: .78rem; font-weight: 600; background: var(--drop-bg); color: var(--accent); border: 1px solid var(--border); vertical-align: baseline; }
 
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: .9rem; }

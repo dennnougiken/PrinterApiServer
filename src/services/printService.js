@@ -63,7 +63,12 @@ function plainTextToMarkup(text) {
 }
 
 function receiptlineProfileOf(printer) {
-  return { cpl: printer.cpl, encoding: printer.encoding, command: printer.command };
+  return {
+    cpl: printer.cpl,
+    encoding: printer.encoding,
+    command: printer.command,
+    asImage: Boolean(printer.asImage),
+  };
 }
 
 /**
@@ -178,6 +183,7 @@ module.exports = {
   renderMarkup,
   extractPlaceholders,
   plainTextToMarkup,
+  receiptlineProfileOf,
   printByTemplate,
   printReceiptlineRaw,
 };
