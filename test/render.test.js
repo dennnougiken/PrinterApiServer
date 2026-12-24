@@ -89,10 +89,10 @@ describe("renderReceiptCommand", () => {
 
   it("adds top padding to SVG viewBox and height without altering width", () => {
     const svg = '<svg width="576px" height="100px" viewBox="0 0 576 100" xmlns="http://www.w3.org/2000/svg"></svg>';
-    const padded = addSvgTopPadding(svg, 24);
+    const padded = addSvgTopPadding(svg, 6);
     assert.ok(padded.includes('width="576px"'));
-    assert.ok(padded.includes('height="124px"'));
-    assert.ok(padded.includes('viewBox="0 -24 576 124"'));
+    assert.ok(padded.includes('height="106px"'));
+    assert.ok(padded.includes('viewBox="0 -6 576 106"'));
   });
 
   it("falls back cleanly even when configured fontFamily is not installed", () => {

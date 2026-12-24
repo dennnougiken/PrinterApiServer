@@ -6,8 +6,8 @@ const { receiptlineDefaults } = require("../../config");
 
 // ReceiptLine の SVG 出力における 1 桁あたりの基本ドット幅(203dpi で 48 桁 = 576 dots / 42 桁 = 504 dots)
 const DOTS_PER_CHAR = 12;
-// 1 行目(特に倍角文字 ^^)が SVG 上端やサーマルヘッドの印字開始位置で欠けないようにするための上余白(24px ≒ 3mm)
-const TOP_PADDING_PX = 24;
+// 1 行目(特に倍角文字 ^^)が SVG 上端で欠けないための最小限の上余白(6px ≒ 0.75mm)
+const TOP_PADDING_PX = 6;
 
 /**
  * SVG の viewBox と height に上余白を追加する。
